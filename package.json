@@ -1,0 +1,30 @@
+{
+  "name": "5guard-scanner",
+  "version": "1.0.0",
+  "description": "Professional website vulnerability scanner",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build": "echo 'No build process needed'",
+    "vercel-build": "echo 'No special build needed for Vercel'"
+  },
+  "keywords": [
+    "security",
+    "vulnerability",
+    "scanner",
+    "web-security"
+  ],
+  "author": "Olawale Owoyomi",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.12.1",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "pdfkit": "^0.17.2",
+    "sqlite3": "^5.1.7"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}

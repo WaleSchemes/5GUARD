@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>5Guard - Vulnerability Scanner</title>
+    <link href="/output.css" rel="stylesheet">
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.globe.min.js"></script>
+    <style>
+        .vulnerability-critical { background-color: #ff4444; }
+        .vulnerability-high { background-color: #ff6666; }
+        .vulnerability-medium { background-color: #ff9966; }
+        .vulnerability-low { background-color: #ffcc66; }
+        .vulnerability-info { background-color: #66ccff; }
+        .scan-btn:hover .scan-icon {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        .globe-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.3;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .severity-critical { border-left-color: #ff4444; }
+        .severity-high { border-left-color: #ff6666; }
+        .severity-medium { border-left-color: #ff9966; }
+        .severity-low { border-left-color: #ffcc66; }
+        .severity-info { border-left-color: #66ccff; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div id="globe" class="globe-container"></div>
+
+    <div class="container mx-auto px-4 py-12">
+        <header class="text-center mb-16" data-aos="fade-down">
+            <div class="flex justify-center mb-6">
+                <div class="bg-indigo-600 p-3 rounded-full">
+                    <i data-feather="shield" class="w-12 h-12"></i>
+                </div>
+            </div>
+            <h1 class="text-4xl md:text-5xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-500">5Guard</h1>
+            <p class="text-xl text-gray-300 max-w-2xl mx-auto">Website vulnerability scanner that detects security threats in real-time</p>
+        </header>
+
+        <main class="max-w-4xl mx-auto">
+            <section class="mb-16" data-aos="fade-up">
+                <div class="bg-gray-800 rounded-xl p-8 shadow-2xl border border-gray-700">
+                    <h2 class="text-2xl font-semibold mb-6">Scan a Website</h2>
+                    <div class="flex flex-col md:flex-row gap-4">
+                        <input 
+                            type="url" 
+                            placeholder="https://example.com" 
+                            class="flex-grow px-6 py-4 rounded-lg bg-gray-700 border border-gray-600 focus:border-indigo-500 focus:outline-none text-white placeholder-gray-400"
+                            id="targetUrl"
+                        >
+                        <button 
+                            class="scan-btn bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-4 rounded-lg font-medium transition-all flex items-center justify-center gap-2"
+                            id="scanButton"
+                        >
+                            <span class="scan-icon">
+                                <i data-feather="search" class="w-5 h-5"></i>
+                            </span>
+                            Scan Now
+                        </button>
+                    </div>
+                    <div class="mt-4 text-sm text-gray-400">
+                        <i data-feather="info" class="w-4 h-4 inline mr-1"></i>
+                        Enter the full URL including http:// or https://
+                    </div>
+                </div>
+            </section>
+
+            <section class="mb-16 hidden" id="scanResults" data-aos="fade-up">
+                <div class="bg-gray-800 rounded-xl p-8 shadow-2xl border border-gray-700">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-semibold">Scan Results</h2>
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm text-gray-400" id="scanDate"></span>
+                            <button class="text-indigo-400 hover:text-indigo-300" id="exportBtn">
+                                <i data-feather="download" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-6">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-medium">Scan Summary</span>
+                            <span class="text-sm text-gray-400">Severity Breakdown</span>
+                        </div>
+                        <div class="bg-gray-700 rounded-lg h-4 mb-2 overflow-hidden" id="severityBar">
+                            <!-- Severity bar will be dynamically updated -->
+                        </div>
+                        <div class="flex justify-between text-xs text-gray-400" id="severityCounts">
+                            <!-- Severity counts will be dynamically updated -->
+                        </div>
+                    </div>
+
+                    <div class="space-y-4" id="vulnerabilitiesList">
+                        <!-- Vulnerabilities will be added here dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <section class="mb-16" data-aos="fade-up">
+                <div class="bg-gray-800 rounded-xl p-8 shadow-2xl border border-gray-700">
+                    <h2 class="text-2xl font-semibold mb-6">Recent Scans</h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead>
+                                <tr class="text-left text-gray-400 border-b border-gray-700">
+                                    <th class="pb-3">Website</th>
+                                    <th class="pb-3">Date</th>
+                                    <th class="pb-3">Status</th>
+                                    <th class="pb-3 text-right">Vulnerabilities</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentScansList">
+                                <!-- Recent scans will be populated here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section class="mb-16" data-aos="fade-up">
+                <div class="bg-gray-800 rounded-xl p-8 shadow-2xl border border-gray-700">
+                    <h2 class="text-2xl font-semibold mb-6">How It Works</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-gray-700/50 p-6 rounded-lg">
+                            <div class="bg-indigo-600 w-12 h-12 rounded-full flex items-center justify-center mb-4">
+                                <i data-feather="link" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="text-lg font-medium mb-2">1. Enter URL</h3>
+                            <p class="text-gray-400">Provide the website URL you want to scan including the protocol (http:// or https://)</p>
+                        </div>
+                        <div class="bg-gray-700/50 p-6 rounded-lg">
+                            <div class="bg-indigo-600 w-12 h-12 rounded-full flex items-center justify-center mb-4">
+                                <i data-feather="search" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="text-lg font-medium mb-2">2. Scan Website</h3>
+                            <p class="text-gray-400">Our scanner will analyze the website for common vulnerabilities and security issues</p>
+                        </div>
+                        <div class="bg-gray-700/50 p-6 rounded-lg">
+                            <div class="bg-indigo-600 w-12 h-12 rounded-full flex items-center justify-center mb-4">
+                                <i data-feather="shield" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="text-lg font-medium mb-2">3. Get Results</h3>
+                            <p class="text-gray-400">Receive a detailed report with identified vulnerabilities sorted by severity</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="text-center text-gray-500 text-sm mt-16">
+            <p> ©<script>document.write(new Date().getFullYear())</script>  5Guard Vulnerability Scanner.</p>
+        </footer>
+    </div>
+
+<script>
+    // Initialize libraries when DOM is loaded
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize AOS (Animate On Scroll)
+        AOS.init({
+            duration: 800,
+            easing: 'ease-in-out',
+            once: true
+        });
+        
+        // Initialize Feather Icons
+        feather.replace();
+        
+        // Initialize Vanta.js Globe
+        if (typeof VANTA !== 'undefined') {
+            VANTA.GLOBE({
+                el: "#globe",
+                mouseControls: true,
+                touchControls: true,
+                gyroControls: false,
+                minHeight: 200.00,
+                minWidth: 200.00,
+                scale: 1.00,
+                scaleMobile: 1.00,
+                color: 0x3a0cff,
+                backgroundColor: 0x111827
+            });
+        }
+        
+        // Load recent scans
+        loadRecentScans();
+        
+        // Add event listener for scan button
+        document.getElementById('scanButton').addEventListener('click', performScan);
+        
+        // Add event listener for export button
+        document.getElementById('exportBtn').addEventListener('click', function() {
+            const scanId = this.getAttribute('data-scan-id');
+            if (scanId) {
+                // Show export options
+                if (confirm('Download scan results as PDF?')) {
+                    window.open(`/api/scan/${scanId}/export/pdf`, '_blank');
+                } else {
+                    window.open(`/api/scan/${scanId}/export/json`, '_blank');
+                }
+            }
+        });
+    });
+    
+    // Load recent scans from the database
+    async function loadRecentScans() {
+        try {
+            const response = await fetch('/api/scans');
+            const scans = await response.json();
+            
+            const recentScansList = document.getElementById('recentScansList');
+            recentScansList.innerHTML = '';
+            
+            if (scans.length === 0) {
+                recentScansList.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="py-4 text-center text-gray-400">
+                            No scans yet. Perform your first scan to see results here.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            scans.forEach(scan => {
+                const statusColors = {
+                    critical: 'bg-red-900 text-red-100',
+                    high: 'bg-red-700 text-red-100',
+                    medium: 'bg-yellow-700 text-yellow-100',
+                    low: 'bg-green-700 text-green-100',
+                    info: 'bg-blue-700 text-blue-100',
+                    clean: 'bg-green-900 text-green-100'
+                };
+                
+                const statusText = scan.status.charAt(0).toUpperCase() + scan.status.slice(1);
+                
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-700 hover:bg-gray-700/50';
+                row.innerHTML = `
+                    <td class="py-4">${scan.url}</td>
+                    <td class="py-4">${new Date(scan.date).toLocaleDateString()}</td>
+                    <td class="py-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[scan.status] || 'bg-gray-600 text-white'}">
+                            ${statusText}
+                        </span>
+                    </td>
+                    <td class="py-4 text-right">${scan.vulnerabilityCount}</td>
+                `;
+                
+                recentScansList.appendChild(row);
+            });
+        } catch (error) {
+            console.error('Error loading recent scans:', error);
+            document.getElementById('recentScansList').innerHTML = `
+                <tr>
+                    <td colspan="4" class="py-4 text-center text-gray-400">
+                        Error loading recent scans. Please try again later.
+                    </td>
+                </tr>
+            `;
+        }
+    }
+    
+    // Perform a scan
+    async function performScan() {
+        const url = document.getElementById('targetUrl').value;
+        if (!url) {
+            alert('Please enter a valid URL (include http:// or https://)');
+            return;
+        }
+
+        const scanButton = document.getElementById('scanButton');
+        scanButton.disabled = true;
+        scanButton.innerHTML = '<span class="scan-icon"><i data-feather="loader" class="w-5 h-5 animate-spin"></i></span> Scanning...';
+        feather.replace();
+
+        try {
+            const resp = await fetch('/api/scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url })
+            });
+
+            const data = await resp.json();
+            
+            // If backend returns an error
+            if (!resp.ok) {
+                alert(data.error || 'Scan failed');
+                return;
+            }
+
+            // Store the scan ID for export
+            document.getElementById('exportBtn').setAttribute('data-scan-id', data.id);
+            
+            // Display scan results
+            displayScanResults(data);
+            
+            // Reload recent scans
+            loadRecentScans();
+
+        } catch (err) {
+            alert('Scan failed: ' + (err.message || err));
+            console.error('Scan error:', err);
+        } finally {
+            scanButton.disabled = false;
+            scanButton.innerHTML = '<span class="scan-icon"><i data-feather="search" class="w-5 h-5"></i></span> Scan Now';
+            feather.replace();
+        }
+    }
+    
+    // Display scan results
+    function displayScanResults(data) {
+        document.getElementById('scanDate').textContent = new Date(data.timestamp).toLocaleString();
+        document.getElementById('scanResults').classList.remove('hidden');
+        
+        // Count vulnerabilities by severity
+        const severityCounts = {
+            critical: 0,
+            high: 0,
+            medium: 0,
+            low: 0,
+            info: 0
+        };
+        
+        data.results.forEach(vuln => {
+            if (severityCounts.hasOwnProperty(vuln.severity)) {
+                severityCounts[vuln.severity]++;
+            }
+        });
+        
+        // Update severity bar
+        const total = data.results.length;
+        const severityBar = document.getElementById('severityBar');
+        severityBar.innerHTML = '';
+        
+        if (total > 0) {
+            const order = ['critical', 'high', 'medium', 'low', 'info'];
+            order.forEach(severity => {
+                if (severityCounts[severity] > 0) {
+                    const width = (severityCounts[severity] / total) * 100;
+                    const barSegment = document.createElement('div');
+                    barSegment.className = `vulnerability-${severity} h-full`;
+                    barSegment.style.width = `${width}%`;
+                    severityBar.appendChild(barSegment);
+                }
+            });
+        }
+        
+        // Update severity counts
+        const severityCountsElement = document.getElementById('severityCounts');
+        severityCountsElement.innerHTML = `
+            <span>Critical (${severityCounts.critical})</span>
+            <span>High (${severityCounts.high})</span>
+            <span>Medium (${severityCounts.medium})</span>
+            <span>Low (${severityCounts.low})</span>
+            <span>Info (${severityCounts.info})</span>
+        `;
+        
+        // Display vulnerabilities
+        const vulnerabilitiesList = document.getElementById('vulnerabilitiesList');
+        vulnerabilitiesList.innerHTML = '';
+
+        if (data.results.length === 0) {
+            vulnerabilitiesList.innerHTML = `
+                <div class="text-center py-8 text-gray-400">
+                    <i data-feather="check-circle" class="w-12 h-12 mx-auto mb-4"></i>
+                    <p>No vulnerabilities detected. The website appears to be secure.</p>
+                </div>
+            `;
+            feather.replace();
+            return;
+        }
+
+        // Map severity classes
+        const severityClasses = {
+            critical: 'bg-red-900 text-red-100',
+            high: 'bg-red-700 text-red-100',
+            medium: 'bg-yellow-700 text-yellow-100',
+            low: 'bg-green-700 text-green-100',
+            info: 'bg-blue-700 text-blue-100'
+        };
+
+        data.results.forEach(vuln => {
+            const severityText = vuln.severity.charAt(0).toUpperCase() + vuln.severity.slice(1);
+            const vulnElement = document.createElement('div');
+            vulnElement.className = `bg-gray-700 rounded-lg p-5 severity-${vuln.severity} border-l-4`;
+
+            vulnElement.innerHTML = `
+                <div class="flex justify-between items-start mb-2">
+                    <h3 class="font-medium text-lg">${vuln.title || 'Vulnerability'}</h3>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${severityClasses[vuln.severity] || 'bg-gray-600 text-white'}">
+                        ${severityText}
+                    </span>
+                </div>
+                <p class="text-gray-400 mb-3">${vuln.description || 'No description available'}</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                        <span class="text-gray-500">Affected URL:</span>
+                        <span class="text-gray-300">${vuln.url || data.url}</span>
+                    </div>
+                    <div>
+                        <span class="text-gray-500">Solution:</span>
+                        <span class="text-gray-300">${vuln.solution || 'No solution provided'}</span>
+                    </div>
+                </div>
+            `;
+            vulnerabilitiesList.appendChild(vulnElement);
+        });
+        
+        // Scroll to results
+        document.getElementById('scanResults').scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+</body>
+</html>
