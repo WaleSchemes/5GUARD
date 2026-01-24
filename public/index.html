@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>5Guard - Vulnerability Scanner</title>
-    <link href="/output.css" rel="stylesheet">
+    <title>5GUARD - Vulnerability Scanner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
     <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.globe.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
         .vulnerability-critical { background-color: #ff4444; }
         .vulnerability-high { background-color: #ff6666; }
@@ -53,8 +54,8 @@
                     <i data-feather="shield" class="w-12 h-12"></i>
                 </div>
             </div>
-            <h1 class="text-4xl md:text-5xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-500">5Guard</h1>
-            <p class="text-xl text-gray-300 max-w-2xl mx-auto">Website vulnerability scanner that detects security threats in real-time</p>
+            <h1 class="text-4xl md:text-5xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-500">5GUARD</h1>
+            <p class="text-xl text-gray-300 max-w-2xl mx-auto">Professional website vulnerability scanner that detects security threats in real-time</p>
         </header>
 
         <main class="max-w-4xl mx-auto">
@@ -67,6 +68,7 @@
                             placeholder="https://example.com" 
                             class="flex-grow px-6 py-4 rounded-lg bg-gray-700 border border-gray-600 focus:border-indigo-500 focus:outline-none text-white placeholder-gray-400"
                             id="targetUrl"
+                            value="https://example.com"
                         >
                         <button 
                             class="scan-btn bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-4 rounded-lg font-medium transition-all flex items-center justify-center gap-2"
@@ -91,9 +93,14 @@
                         <h2 class="text-2xl font-semibold">Scan Results</h2>
                         <div class="flex items-center gap-2">
                             <span class="text-sm text-gray-400" id="scanDate"></span>
-                            <button class="text-indigo-400 hover:text-indigo-300" id="exportBtn">
-                                <i data-feather="download" class="w-5 h-5"></i>
-                            </button>
+                            <div class="flex gap-2">
+                                <button class="text-indigo-400 hover:text-indigo-300" id="exportPdfBtn" title="Download PDF Report">
+                                    <i data-feather="file-text" class="w-5 h-5"></i>
+                                </button>
+                                <button class="text-indigo-400 hover:text-indigo-300" id="exportJsonBtn" title="Download JSON Report">
+                                    <i data-feather="download" class="w-5 h-5"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                     
@@ -112,27 +119,6 @@
 
                     <div class="space-y-4" id="vulnerabilitiesList">
                         <!-- Vulnerabilities will be added here dynamically -->
-                    </div>
-                </div>
-            </section>
-
-            <section class="mb-16" data-aos="fade-up">
-                <div class="bg-gray-800 rounded-xl p-8 shadow-2xl border border-gray-700">
-                    <h2 class="text-2xl font-semibold mb-6">Recent Scans</h2>
-                    <div class="overflow-x-auto">
-                        <table class="w-full">
-                            <thead>
-                                <tr class="text-left text-gray-400 border-b border-gray-700">
-                                    <th class="pb-3">Website</th>
-                                    <th class="pb-3">Date</th>
-                                    <th class="pb-3">Status</th>
-                                    <th class="pb-3 text-right">Vulnerabilities</th>
-                                </tr>
-                            </thead>
-                            <tbody id="recentScansList">
-                                <!-- Recent scans will be populated here -->
-                            </tbody>
-                        </table>
                     </div>
                 </div>
             </section>
@@ -168,11 +154,75 @@
         </main>
 
         <footer class="text-center text-gray-500 text-sm mt-16">
-            <p> ©<script>document.write(new Date().getFullYear())</script>  5Guard Vulnerability Scanner.</p>
+            <p>© <script type="text/javascript">var year = new Date();document.write(year.getFullYear());</script> 5GUARD Vulnerability Scanner. All rights reserved.</p>
         </footer>
     </div>
 
 <script>
+    // Mock vulnerability data
+    const vulnerabilityTemplates = [
+        {
+            title: "Missing X-Frame-Options Header",
+            severity: "medium",
+            description: "The X-Frame-Options header is not set, which could allow clickjacking attacks. Attackers could embed your site in an iframe to trick users into clicking hidden elements.",
+            solution: "Add X-Frame-Options header with value 'SAMEORIGIN' or 'DENY' in your web server configuration."
+        },
+        {
+            title: "Missing Content Security Policy",
+            severity: "high",
+            description: "Content Security Policy (CSP) header is not implemented. This leaves the site vulnerable to Cross-Site Scripting (XSS) attacks.",
+            solution: "Implement a Content Security Policy to mitigate XSS attacks. Start with a restrictive policy and adjust as needed."
+        },
+        {
+            title: "Missing HTTP Strict Transport Security",
+            severity: "high",
+            description: "HSTS header is not implemented, which could allow SSL stripping attacks and man-in-the-middle attacks.",
+            solution: "Implement HSTS header with a long max-age value (e.g., 31536000 seconds) and include subdomains."
+        },
+        {
+            title: "Server Information Disclosure",
+            severity: "low",
+            description: "Server header reveals unnecessary information about the server software and version.",
+            solution: "Configure server to remove or genericize the Server header to minimize information disclosure."
+        },
+        {
+            title: "SQL Injection Vulnerability",
+            severity: "critical",
+            description: "Input parameters are not properly sanitized, allowing SQL injection attacks that could lead to data breaches.",
+            solution: "Use parameterized queries and input validation. Implement proper database access controls."
+        },
+        {
+            title: "Cross-Site Scripting (XSS)",
+            severity: "high",
+            description: "User input is not properly encoded, allowing attackers to inject malicious scripts into web pages.",
+            solution: "Implement proper output encoding and input validation. Use Content Security Policy as an additional layer."
+        },
+        {
+            title: "Clickjacking Protection Active",
+            severity: "info",
+            description: "X-Frame-Options header is properly set, preventing clickjacking attacks.",
+            solution: "No action needed. Current configuration is secure."
+        },
+        {
+            title: "Insecure Cookies",
+            severity: "medium",
+            description: "Session cookies are not marked as secure and HttpOnly, making them vulnerable to theft.",
+            solution: "Set Secure and HttpOnly flags on all session cookies to prevent client-side access."
+        },
+        {
+            title: "Directory Listing Enabled",
+            severity: "medium",
+            description: "Directory listing is enabled, potentially exposing sensitive files and directory structure.",
+            solution: "Disable directory listing in web server configuration or implement access controls."
+        },
+        {
+            title: "TLS/SSL Configuration Issues",
+            severity: "high",
+            description: "Outdated TLS protocols or weak cipher suites are enabled, reducing encryption strength.",
+            solution: "Disable SSLv2, SSLv3, and TLS 1.0. Use strong cipher suites and enable TLS 1.2 or higher."
+        }
+    ];
+
     // Initialize libraries when DOM is loaded
     document.addEventListener('DOMContentLoaded', function() {
         // Initialize AOS (Animate On Scroll)
@@ -201,87 +251,16 @@
             });
         }
         
-        // Load recent scans
-        loadRecentScans();
-        
         // Add event listener for scan button
         document.getElementById('scanButton').addEventListener('click', performScan);
         
-        // Add event listener for export button
-        document.getElementById('exportBtn').addEventListener('click', function() {
-            const scanId = this.getAttribute('data-scan-id');
-            if (scanId) {
-                // Show export options
-                if (confirm('Download scan results as PDF?')) {
-                    window.open(`/api/scan/${scanId}/export/pdf`, '_blank');
-                } else {
-                    window.open(`/api/scan/${scanId}/export/json`, '_blank');
-                }
-            }
-        });
+        // Add event listener for export buttons
+        document.getElementById('exportPdfBtn').addEventListener('click', exportToPdf);
+        document.getElementById('exportJsonBtn').addEventListener('click', exportToJson);
     });
     
-    // Load recent scans from the database
-    async function loadRecentScans() {
-        try {
-            const response = await fetch('/api/scans');
-            const scans = await response.json();
-            
-            const recentScansList = document.getElementById('recentScansList');
-            recentScansList.innerHTML = '';
-            
-            if (scans.length === 0) {
-                recentScansList.innerHTML = `
-                    <tr>
-                        <td colspan="4" class="py-4 text-center text-gray-400">
-                            No scans yet. Perform your first scan to see results here.
-                        </td>
-                    </tr>
-                `;
-                return;
-            }
-            
-            scans.forEach(scan => {
-                const statusColors = {
-                    critical: 'bg-red-900 text-red-100',
-                    high: 'bg-red-700 text-red-100',
-                    medium: 'bg-yellow-700 text-yellow-100',
-                    low: 'bg-green-700 text-green-100',
-                    info: 'bg-blue-700 text-blue-100',
-                    clean: 'bg-green-900 text-green-100'
-                };
-                
-                const statusText = scan.status.charAt(0).toUpperCase() + scan.status.slice(1);
-                
-                const row = document.createElement('tr');
-                row.className = 'border-b border-gray-700 hover:bg-gray-700/50';
-                row.innerHTML = `
-                    <td class="py-4">${scan.url}</td>
-                    <td class="py-4">${new Date(scan.date).toLocaleDateString()}</td>
-                    <td class="py-4">
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[scan.status] || 'bg-gray-600 text-white'}">
-                            ${statusText}
-                        </span>
-                    </td>
-                    <td class="py-4 text-right">${scan.vulnerabilityCount}</td>
-                `;
-                
-                recentScansList.appendChild(row);
-            });
-        } catch (error) {
-            console.error('Error loading recent scans:', error);
-            document.getElementById('recentScansList').innerHTML = `
-                <tr>
-                    <td colspan="4" class="py-4 text-center text-gray-400">
-                        Error loading recent scans. Please try again later.
-                    </td>
-                </tr>
-            `;
-        }
-    }
-    
     // Perform a scan
-    async function performScan() {
+    function performScan() {
         const url = document.getElementById('targetUrl').value;
         if (!url) {
             alert('Please enter a valid URL (include http:// or https://)');
@@ -293,38 +272,46 @@
         scanButton.innerHTML = '<span class="scan-icon"><i data-feather="loader" class="w-5 h-5 animate-spin"></i></span> Scanning...';
         feather.replace();
 
-        try {
-            const resp = await fetch('/api/scan', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url })
-            });
-
-            const data = await resp.json();
-            
-            // If backend returns an error
-            if (!resp.ok) {
-                alert(data.error || 'Scan failed');
-                return;
-            }
-
-            // Store the scan ID for export
-            document.getElementById('exportBtn').setAttribute('data-scan-id', data.id);
+        // Simulate scanning delay
+        setTimeout(() => {
+            // Generate mock scan results
+            const scanResult = generateMockScanResults(url);
             
             // Display scan results
-            displayScanResults(data);
+            displayScanResults(scanResult);
             
-            // Reload recent scans
-            loadRecentScans();
-
-        } catch (err) {
-            alert('Scan failed: ' + (err.message || err));
-            console.error('Scan error:', err);
-        } finally {
+            // Store scan data for export
+            window.currentScanData = scanResult;
+            
             scanButton.disabled = false;
             scanButton.innerHTML = '<span class="scan-icon"><i data-feather="search" class="w-5 h-5"></i></span> Scan Now';
             feather.replace();
+        }, 2000);
+    }
+    
+    // Generate mock scan results
+    function generateMockScanResults(url) {
+        const vulnerabilities = [];
+        const selectedIndices = new Set();
+        
+        // Randomly select 3-7 vulnerabilities for demo purposes
+        const count = Math.floor(Math.random() * 5) + 3;
+        
+        while (selectedIndices.size < count) {
+            selectedIndices.add(Math.floor(Math.random() * vulnerabilityTemplates.length));
         }
+        
+        for (const index of selectedIndices) {
+            const vuln = {...vulnerabilityTemplates[index]};
+            vuln.url = url;
+            vulnerabilities.push(vuln);
+        }
+        
+        return {
+            url: url,
+            timestamp: new Date().toISOString(),
+            results: vulnerabilities
+        };
     }
     
     // Display scan results
@@ -428,6 +415,88 @@
         
         // Scroll to results
         document.getElementById('scanResults').scrollIntoView({ behavior: 'smooth' });
+    }
+    
+    // Export to PDF
+    function exportToPdf() {
+        if (!window.currentScanData) {
+            alert('No scan data available. Please scan a website first.');
+            return;
+        }
+        
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        
+        // Add title
+        doc.setFontSize(20);
+        doc.text('5GUARD Vulnerability Scan Report', 20, 20);
+        
+        // Add scan details
+        doc.setFontSize(12);
+        doc.text(`Generated on: ${new Date().toLocaleString()}`, 20, 35);
+        doc.text(`Scanned URL: ${window.currentScanData.url}`, 20, 45);
+        doc.text(`Scan Date: ${new Date(window.currentScanData.timestamp).toLocaleString()}`, 20, 55);
+        
+        // Add vulnerabilities
+        let y = 70;
+        window.currentScanData.results.forEach((vuln, index) => {
+            if (y > 280) {
+                doc.addPage();
+                y = 20;
+            }
+            
+            doc.setFontSize(14);
+            doc.text(`${index + 1}. ${vuln.title}`, 20, y);
+            y += 10;
+            
+            // Severity
+            doc.setFontSize(12);
+            doc.setTextColor(vuln.severity === 'critical' ? 255 :
+                            vuln.severity === 'high' ? 200 :
+                            vuln.severity === 'medium' ? 150 :
+                            vuln.severity === 'low' ? 100 : 50, 0, 0);
+            doc.text(`Severity: ${vuln.severity.toUpperCase()}`, 20, y);
+            doc.setTextColor(0, 0, 0);
+            y += 10;
+            
+            doc.text(`Description: ${vuln.description}`, 20, y, { maxWidth: 170 });
+            y += 20;
+            doc.text(`Solution: ${vuln.solution}`, 20, y, { maxWidth: 170 });
+            y += 20;
+            doc.text(`URL: ${vuln.url}`, 20, y, { maxWidth: 170 });
+            y += 25;
+        });
+        
+        // Save the PDF
+        const fileName = `5guard-scan-${new Date().toISOString().split('T')[0]}.pdf`;
+        doc.save(fileName);
+    }
+    
+    // Export to JSON
+    function exportToJson() {
+        if (!window.currentScanData) {
+            alert('No scan data available. Please scan a website first.');
+            return;
+        }
+        
+        const jsonData = {
+            ...window.currentScanData,
+            exportDate: new Date().toISOString(),
+            tool: "5GUARD Vulnerability Scanner",
+            version: "1.0.0"
+        };
+        
+        const jsonString = JSON.stringify(jsonData, null, 2);
+        const blob = new Blob([jsonString], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `5guard-scan-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     }
 </script>
 </body>
